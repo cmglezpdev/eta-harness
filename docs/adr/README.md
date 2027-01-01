@@ -4,12 +4,13 @@ An ADR in this repo records one decision, the alternatives I considered and the 
 
 1. [A web UI, not a terminal UI](0001-web-ui-instead-of-a-terminal-ui.md). Most agent products are web apps, and a browser is easier to inspect while learning.
 2. [Runs locally as a coding agent](0002-run-locally-as-a-coding-agent.md). A real filesystem and shell give real tools without inventing a business domain.
-3. [Vercel AI SDK and AI Gateway](0003-vercel-ai-sdk-and-ai-gateway.md). The SDK provides the stream the frontend consumes, and the gateway gives many models through one interface.
+3. [Vercel AI SDK and AI Gateway](0003-vercel-ai-sdk-and-ai-gateway.md). The SDK provides the stream the frontend consumes, and the gateway gives many models through one interface. 0010 replaces the gateway half.
 4. [`ToolLoopAgent` as the abstraction level](0004-toolloopagent-as-the-abstraction-level.md). Not a framework above it, not a hand-written loop below it.
 5. [Three permission modes, enforced on the server](0005-permission-modes-enforced-on-the-server.md).
 6. [The server owns the history](0006-server-owns-the-history-client-sends-actions.md). The client sends one action per request.
 7. [The chat title as a data part in the stream](0007-chat-title-as-a-data-part-in-the-stream.md). The title travels in the response stream, not by polling.
 8. [Resumable streams](0008-resumable-streams-separate-the-run-from-the-connection.md). A run is separate from the connection, so chats keep running in the background.
 9. [File writes approved against a reviewed diff](0009-file-writes-approved-by-reviewed-diff.md).
+10. [Anthropic called directly](0010-call-anthropic-directly.md). My plan's API credits pay for the calls. Replaces the gateway half of 0003.
 
 Every record has the same sections: Context, Decision, Why, Alternatives I considered and Consequences. Each one also carries a status and the date of the commit where the decision landed. When a later decision replaces an earlier one, the old file stays and its status changes to superseded with a link to the new record. I do not rewrite it.
