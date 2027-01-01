@@ -1,6 +1,6 @@
 # 3. Build on the Vercel AI SDK and reach models through the AI Gateway
 
-- Status: accepted
+- Status: accepted. The AI Gateway part is superseded by [ADR 0010](0010-call-anthropic-directly.md).
 - Date: 2026-11-15
 
 ## Context

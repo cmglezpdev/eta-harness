@@ -81,6 +81,8 @@ export function createChatTurns<TOOLS extends ToolSet>({ agent, chats, runs, gen
           generateMessageId,
           messageMetadata: trackUsage(model, effort),
           onError: errorMessage,
+          // Store tool errors as the model read them: Anthropic binds thinking to the exact history.
+          redactToolErrors: false,
           onEnd: ({ responseMessage }) => saveResponse(chatId, responseMessage),
         }));
         if (created) await nameChat(writer, created, turn.changed, run.abort.signal);
@@ -103,10 +105,10 @@ function trackUsage(model: ModelInfo, effort: Effort) {
       case "start":
         return { model: model.id, effort };
       case "finish-step":
-        steps.push({ finishReason: part.finishReason, usage: summarizeUsage(part.usage, model.price, part.providerMetadata) });
+        steps.push({ finishReason: part.finishReason, usage: summarizeUsage(part.usage, model.price) });
         return { stepUsage: [...steps] };
       case "finish":
-        return { usage: summarizeTurnUsage(part.totalUsage, model.price, steps.map((step) => step.usage)) };
+        return { usage: summarizeTurnUsage(part.totalUsage, steps.map((step) => step.usage)) };
     }
   };
 }

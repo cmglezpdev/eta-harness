@@ -70,7 +70,9 @@ Each tool call is one part of the assistant message. Its `state` follows the SDK
 
 ## What a denial looks like to the model
 
-On a denial the SDK runs nothing. It moves the part to `output-denied`, adds a tool result with the output `{ type: "execution-denied", reason }`, and calls the model again as after any other result.
+On a denial the SDK runs nothing. It moves the part to `output-denied`, adds a tool result with the output `{ type: "execution-denied", reason }`, and calls the model again as after any other result. A middleware in [`agent.ts`](../apps/server/src/infrastructure/ai/agent.ts) turns that output into an error result before the call, because the SDK sends the same denial as an error in later turns ([ADR 0010](adr/0010-call-anthropic-directly.md)).
+
+Stopping a run can leave a tool call with no result. On the next turn, [`chat-action.ts`](../apps/server/src/domain/chat-action.ts) gives that call an error result, so the chat can continue and the model knows that the tool was interrupted.
 
 The reason comes from the approval answer. The request schema accepts one and `answerApprovals` stores it, but the card sends only the ID and the answer, so today the model gets a denial with no reason. The instructions say nothing about denials either, so the model may call the same tool again, and that call asks again.
 

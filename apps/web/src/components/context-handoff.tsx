@@ -1,5 +1,5 @@
 import { ArrowLeftRightIcon, ArrowRightIcon } from 'lucide-react'
-import { ProviderIcon } from '@/components/provider-icon'
+import { ClaudeIcon } from '@/components/claude-icon'
 import type { ModelHandoff, ModelInfo } from '@/lib/types'
 
 export function ContextHandoff({
@@ -23,12 +23,12 @@ export function ContextHandoff({
           {pending ? 'Context handoff pending' : 'Context handoff'}
         </span>
         <span className="inline-flex min-w-0 items-center gap-1">
-          {from && <ProviderIcon provider={from.provider} />}
+          {from && <ClaudeIcon />}
           <span className="wrap-anywhere">{from?.label ?? handoff.from}</span>
         </span>
         <ArrowRightIcon aria-label="to" role="img" className="size-3.5 shrink-0" />
         <span className="inline-flex min-w-0 items-center gap-1 text-foreground">
-          {to && <ProviderIcon provider={to.provider} />}
+          {to && <ClaudeIcon />}
           <span className="wrap-anywhere">{to?.label ?? handoff.to}</span>
         </span>
       </div>

@@ -9,7 +9,7 @@ import { DEFAULT_MODEL } from "../domain/models.ts";
 import type { PermissionMode } from "../domain/permissions.ts";
 import { defineTool } from "../domain/tool.ts";
 import { writeFileTool } from "../infrastructure/tools/write-file.ts";
-import { answer, say, scriptedModel, testApp } from "./test-harness.ts";
+import { answer, deferred, say, scriptedModel, testApp } from "./test-harness.ts";
 
 const lookup = (readOnly: boolean) => defineTool({
   name: "lookup",
@@ -38,20 +38,22 @@ function stepUsageSnapshots(stream: string) {
     });
 }
 
-test("the stream delivers model, effort and Gateway cost to the message", async () => {
+const toolResultsPerCall = (model: ReturnType<typeof scriptedModel>) =>
+  model.doStreamCalls.map(({ prompt }) => prompt.flatMap((message) => message.role === "tool" ? message.content : []));
+
+test("the stream delivers model, effort and list-price cost to the message", async () => {
   const app = testApp({
     model: scriptedModel({
       text: "Hello",
       input: { total: 1000, noCache: 100, cacheRead: 600, cacheWrite: 300 },
       output: { total: 200, text: 150, reasoning: 50 },
-      cost: "0.123",
     }),
   });
 
   const response = await app.post(say("Hi"));
   assert.equal(response.status, 200);
   const stream = await response.text();
-  for (const expected of [`"model":"${DEFAULT_MODEL.id}"`, '"costUsd":0.123', '"costSource":"gateway"', '"cacheWriteTokens":300', '"steps":1']) {
+  for (const expected of [`"model":"${DEFAULT_MODEL.id}"`, '"costUsd":0.00301', '"cacheWriteTokens":300', '"steps":1']) {
     assert.ok(stream.includes(expected), expected);
   }
 });
@@ -60,23 +62,23 @@ test("tool round trips sum independent call costs while token totals are not sum
   const app = testApp({
     tools: [lookup(true)],
     model: scriptedModel(
-      { toolCall: { name: "lookup" }, input: { total: 1000, noCache: 1000 }, output: { total: 20, text: 20 }, cost: "0.01" },
-      { text: "Found it", input: { total: 1300, noCache: 1300 }, output: { total: 50, text: 50 }, cost: "0.02" },
+      { toolCall: { name: "lookup" }, input: { total: 1000, noCache: 1000 }, output: { total: 20, text: 20 } },
+      { text: "Found it", input: { total: 1300, noCache: 1300 }, output: { total: 50, text: 50 } },
     ),
   });
 
   const stream = await (await app.post(say("Look it up"), "read-only")).text();
   assert.equal(app.model.doStreamCalls.length, 2);
   assert.ok(app.model.doStreamCalls[1]?.prompt.some((message) => message.role === "tool"));
-  for (const expected of ['"costUsd":0.03', '"inputTokens":2300', '"outputTokens":70', '"steps":2', '"costSource":"gateway"']) {
+  for (const expected of ['"costUsd":0.0053', '"inputTokens":2300', '"outputTokens":70', '"steps":2']) {
     assert.ok(stream.includes(expected), expected);
   }
 
   const snapshots = stepUsageSnapshots(stream);
   assert.deepEqual(snapshots.map((steps) => steps.length), [1, 2]);
   assert.deepEqual(snapshots[1], [
-    { finishReason: "tool-calls", usage: { inputTokens: 1000, outputTokens: 20, costUsd: 0.01 } },
-    { finishReason: "stop", usage: { inputTokens: 1300, outputTokens: 50, costUsd: 0.02 } },
+    { finishReason: "tool-calls", usage: { inputTokens: 1000, outputTokens: 20, costUsd: 0.0022 } },
+    { finishReason: "stop", usage: { inputTokens: 1300, outputTokens: 50, costUsd: 0.0031 } },
   ]);
   assert.equal(stream.match(/"type":"finish-step"/g)?.length, 2);
 });
@@ -109,6 +111,53 @@ test("a paused approval is stored, answered by id, and the same assistant messag
   assert.equal((await app.routes.request("/chats/missing/messages")).status, 404);
   const [listed] = (await (await app.routes.request("/chats")).json()) as { id: string; title: string }[];
   assert.deepEqual([listed?.id, listed?.title], ["chat", "Look it up"], "titled after its first message");
+});
+
+test("a failed tool call reads the same to the model in the turn it fails and in the next one", async () => {
+  const app = testApp({
+    tools: [{ ...lookup(true), execute: async () => { throw new Error("The lookup service is down."); } }],
+    model: scriptedModel({ toolCall: { name: "lookup" } }, { text: "It failed" }, { text: "Still down" }),
+  });
+  await (await app.post(say("Look it up", "u1"), "read-only")).text();
+  await (await app.post(say("Why?", "u2"), "read-only")).text();
+
+  const [, sameTurn, nextTurn] = toolResultsPerCall(app.model);
+  assert.match(JSON.stringify(sameTurn), /The lookup service is down/);
+  assert.deepEqual(nextTurn, sameTurn);
+});
+
+test("a denied tool call reads the same to the model in the turn it is denied and in the next one", async () => {
+  const app = testApp({
+    tools: [lookup(false)],
+    model: scriptedModel({ toolCall: { name: "lookup" } }, { text: "Understood" }, { text: "It did not run" }),
+  });
+  await (await app.post(say("Look it up", "u1"))).text();
+  const tool = (await app.chats.loadMessages("chat"))[1]?.parts.find(isToolUIPart);
+  assert.ok(tool?.state === "approval-requested");
+  await (await app.post(answer(tool.approval.id, false))).text();
+  await (await app.post(say("Did it run?", "u2"))).text();
+
+  const [, sameTurn, nextTurn] = toolResultsPerCall(app.model);
+  assert.match(JSON.stringify(sameTurn), /denied/);
+  assert.deepEqual(nextTurn, sameTurn);
+});
+
+test("a chat stopped while a tool was running continues, and the model learns the tool was interrupted", async () => {
+  const started = deferred<void>();
+  const release = deferred<void>();
+  const app = testApp({
+    tools: [{ ...lookup(true), execute: async () => { started.resolve(); await release.promise; return { content: "late", isError: false }; } }],
+    model: scriptedModel({ toolCall: { name: "lookup" } }, { text: "Hi" }),
+  });
+  const running = (await app.post(say("Look it up", "u1"), "read-only")).text();
+  await started.promise;
+  await app.routes.request("/chat/chat/stop", { method: "POST" });
+  await running;
+  release.resolve();
+
+  const stream = await (await app.post(say("Never mind", "u2"), "read-only")).text();
+  assert.match(stream, /"delta":"Hi"/);
+  assert.match(JSON.stringify(toolResultsPerCall(app.model).at(-1)), /Interrupted before it finished/);
 });
 
 async function proposeWrite(t: TestContext, { existing, mode = "supervised" }: { existing?: string; mode?: PermissionMode }) {

@@ -1,7 +1,7 @@
-import { BrainIcon, CheckIcon, LayoutGridIcon, SearchIcon } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { BrainIcon, CheckIcon, SearchIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ClaudeIcon } from '@/components/claude-icon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ProviderIcon } from '@/components/provider-icon'
 import { EFFORT_LABELS, modelEffort } from '@/lib/models'
 import type { Effort, ModelChoice, ModelInfo } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -20,20 +20,14 @@ export function ModelPicker({
   footer?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const [provider, setProvider] = useState<string>()
   const [query, setQuery] = useState('')
 
-  const providers = useMemo(() => [...new Set(models.map((m) => m.provider))], [models])
-  const visible = models.filter(
-    (m) =>
-      (!provider || m.provider === provider) &&
-      `${m.label} ${m.provider}`.toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  const visible = models.filter((m) => m.label.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-muted data-popup-open:bg-muted">
-        <ProviderIcon provider={current.provider} />
+        <ClaudeIcon />
         <span className="font-medium">{current.label}</span>
         <span className="text-muted-foreground">{EFFORT_LABELS[effort]}</span>
       </PopoverTrigger>
@@ -42,20 +36,9 @@ export function ModelPicker({
         side="top"
         align="end"
         sideOffset={8}
-        className="w-[min(40rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+        className="w-[min(32rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
       >
         <div className="flex h-80 min-h-0">
-          <nav className="flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2" aria-label="Providers">
-            <RailButton active={!provider} label="All providers" onClick={() => setProvider(undefined)}>
-              <LayoutGridIcon className="size-4" />
-            </RailButton>
-            {providers.map((p) => (
-              <RailButton key={p} active={provider === p} label={p} onClick={() => setProvider(p)}>
-                <ProviderIcon provider={p} />
-              </RailButton>
-            ))}
-          </nav>
-
           <div className="flex min-w-0 flex-1 flex-col border-r">
             <label className="flex items-center gap-2 border-b px-3 py-2.5">
               <SearchIcon className="size-4 text-muted-foreground" />
@@ -82,7 +65,7 @@ export function ModelPicker({
                         selected && 'bg-muted',
                       )}
                     >
-                      <ProviderIcon provider={m.provider} />
+                      <ClaudeIcon />
                       <span className="truncate">{m.label}</span>
                       {selected && <CheckIcon className="size-4 text-muted-foreground" />}
                       <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -136,34 +119,5 @@ export function ModelPicker({
         )}
       </PopoverContent>
     </Popover>
-  )
-}
-
-function RailButton({
-  active,
-  label,
-  onClick,
-  children,
-}: {
-  active: boolean
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'relative flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
-        active && 'bg-muted text-foreground',
-      )}
-    >
-      {active && <span className="absolute top-1.5 bottom-1.5 -left-1.5 w-0.5 rounded-full bg-primary" />}
-      {children}
-    </button>
   )
 }

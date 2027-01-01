@@ -57,3 +57,20 @@ test("answers must match exactly the pending approvals", () => {
   assert.throws(() => applyChatAction([user, waiting], answer("ap1", "ap1", "ap2")), fails("invalid", /more than once/));
   assert.throws(() => applyChatAction([user], answer("ap1")), fails("conflict"));
 });
+
+test("tool calls a stopped run left without a result reach the model as errors", () => {
+  const call = { type: "tool-bash", input: { command: "ls" } } as const;
+  const stopped: UIMessage = {
+    id: "a1",
+    role: "assistant",
+    parts: [
+      { ...call, toolCallId: "running", state: "input-available" },
+      { ...call, toolCallId: "approved", state: "approval-responded", approval: { id: "ap1", approved: true } },
+      { ...call, toolCallId: "denied", state: "approval-responded", approval: { id: "ap2", approved: false } },
+      { ...call, toolCallId: "done", state: "output-available", output: "x" },
+    ],
+  };
+  const [, settled] = applyChatAction([user, stopped], say("u2", "hi")).messages;
+  assert.deepEqual(settled!.parts.map((part) => "state" in part && part.state),
+    ["output-error", "output-error", "approval-responded", "output-available"]);
+});

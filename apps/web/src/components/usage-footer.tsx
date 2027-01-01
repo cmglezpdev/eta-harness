@@ -23,7 +23,7 @@ export function UsageFooter({ metadata, models }: { metadata?: ChatMetadata; mod
     { label: 'Cache write', tokens: u.cacheWriteTokens, color: 'bg-amber-500' },
   ] : []
   const source = u?.costSource === 'gateway' ? 'Reported by AI Gateway'
-    : u.costSource === 'mixed' ? 'Gateway + estimated steps' : 'Estimated from base-tier prices'
+    : u.costSource === 'mixed' ? 'Gateway + estimated steps' : 'Estimated from list prices'
 
   return (
     <MessageFooter className="px-0">
@@ -125,7 +125,7 @@ export function UsageFooter({ metadata, models }: { metadata?: ChatMetadata; mod
                             <dt>Cost · USD</dt><dd>{step.costSource !== 'gateway' && '~'}{formatCost(step.costUsd)}</dd>
                           </div>
                         </dl>
-                        <p className="mt-2 text-[10px] text-muted-foreground">{step.costSource === 'gateway' ? 'Reported by AI Gateway' : 'Estimated from base-tier prices'}</p>
+                        <p className="mt-2 text-[10px] text-muted-foreground">{step.costSource === 'gateway' ? 'Reported by AI Gateway' : 'Estimated from list prices'}</p>
                       </div>
                     </div>
                   ))}

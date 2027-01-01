@@ -48,11 +48,12 @@ A step limit is always needed. Nothing forces a model to stop asking for tools, 
 The AI SDK runs this loop inside `generateText` and `streamText`. The step limit becomes `stopWhen`:
 
 ```ts
+import { anthropic } from "@ai-sdk/anthropic";
 import { generateText, isStepCount, tool } from "ai";
 import { z } from "zod";
 
 const result = await generateText({
-  model: "anthropic/claude-sonnet-5.5",
+  model: anthropic("claude-sonnet-5-6"),
   instructions: "You are a coding assistant.",
   prompt: request,
   tools: {
@@ -75,10 +76,11 @@ For `generateText` and `streamText` the default is `isStepCount(1)`. The model i
 `ToolLoopAgent` puts the same settings into an object that is built once and called per request:
 
 ```ts
+import { anthropic } from "@ai-sdk/anthropic";
 import { ToolLoopAgent } from "ai";
 
 const agent = new ToolLoopAgent({
-  model: "anthropic/claude-sonnet-5.5",
+  model: anthropic("claude-sonnet-5-6"),
   instructions: "You are a coding assistant.",
   tools: { readFile },
 });

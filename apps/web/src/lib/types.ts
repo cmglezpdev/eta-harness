@@ -7,10 +7,9 @@ export type PermissionMode = 'supervised' | 'read-only' | 'full-access'
 export interface ModelInfo {
   id: string
   label: string
-  provider: string
   efforts: Effort[]
   defaultEffort: Effort
-  price: { input: number; output: number; cacheRead: number; cacheWrite?: number }
+  price: { input: number; output: number; cacheRead: number; cacheWrite: number }
   contextWindow: number
 }
 
@@ -29,7 +28,8 @@ export interface TurnUsage {
   outputTokens: number
   reasoningTokens: number
   costUsd: number
-  costSource: 'gateway' | 'estimated' | 'mixed'
+  // Only messages saved before the direct Anthropic calls carry it.
+  costSource?: 'gateway' | 'estimated' | 'mixed'
   steps: number
 }
 

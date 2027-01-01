@@ -38,7 +38,7 @@ The server builds the UI stream in [`chat-turns.ts`](../apps/server/src/applicat
 A short answer looks like this on the wire, one chunk per line, trimmed:
 
 ```jsonl
-{"type":"start","messageId":"msg-Q2kf8a","messageMetadata":{"model":"anthropic/claude-sonnet-5.5","effort":"medium"}}
+{"type":"start","messageId":"msg-Q2kf8a","messageMetadata":{"model":"claude-sonnet-5-6","effort":"medium"}}
 {"type":"start-step"}
 {"type":"text-start","id":"t1"}
 {"type":"text-delta","id":"t1","delta":"Hono is a small"}
@@ -56,7 +56,7 @@ The start, delta and end triple exists so the UI can open a text part, grow it a
 A tool call that needs permission takes two HTTP requests. The first request streams until the agent loop stops at the approval:
 
 ```jsonl
-{"type":"start","messageId":"msg-Q2kf8a","messageMetadata":{"model":"anthropic/claude-sonnet-5.5","effort":"medium"}}
+{"type":"start","messageId":"msg-Q2kf8a","messageMetadata":{"model":"claude-sonnet-5-6","effort":"medium"}}
 {"type":"start-step"}
 {"type":"tool-input-start","toolCallId":"call_1","toolName":"bash"}
 {"type":"tool-input-delta","toolCallId":"call_1","inputTextDelta":"{\"command\":"}
@@ -75,7 +75,7 @@ When the approval chunk arrives, the browser renders the approval card. The user
 The browser does not send the message back. `useChat` hands the whole message list to the transport, and [`chat-transport.ts`](../apps/web/src/api/chat-transport.ts) reduces it to an action:
 
 ```json
-{ "chatId": "c1", "model": "anthropic/claude-sonnet-5.5", "effort": "medium", "permissionMode": "supervised",
+{ "chatId": "c1", "model": "claude-sonnet-5-6", "effort": "medium", "permissionMode": "supervised",
   "type": "tool-approvals", "approvals": [{ "approvalId": "aitxt-7Hc2", "approved": true }] }
 ```
 
@@ -84,7 +84,7 @@ The server loads the history from SQLite and applies the action in [`chat-action
 The second request continues the same message. The `start` chunk repeats the `messageId`, because the last message in the history is an assistant message. The SDK runs the approved tool before it calls the model again, so the tool result comes before the next step:
 
 ```jsonl
-{"type":"start","messageId":"msg-Q2kf8a","messageMetadata":{"model":"anthropic/claude-sonnet-5.5","effort":"medium"}}
+{"type":"start","messageId":"msg-Q2kf8a","messageMetadata":{"model":"claude-sonnet-5-6","effort":"medium"}}
 {"type":"tool-output-available","toolCallId":"call_1","output":{"content":"42 tests passed","isError":false}}
 {"type":"start-step"}
 {"type":"text-start","id":"t2"}

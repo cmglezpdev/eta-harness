@@ -7,14 +7,14 @@ It is a learning project in a narrow sense. I take each part of an agent harness
 ## What works today
 
 - Streaming chat with an agent on AI SDK v7. Reasoning and tool steps render inline and collapse when the response ends.
-- Model and reasoning effort chosen per message from the catalog in [`domain/models.ts`](apps/server/src/domain/models.ts). Every model goes through the Vercel AI Gateway. A divider marks the point where a chat switches to another model.
+- Model and reasoning effort chosen per message from the catalog in [`domain/models.ts`](apps/server/src/domain/models.ts). The catalog has Claude Sonnet 5.6, Claude Haiku 5.5 and Claude Opus 5.6, called directly on Anthropic's API. A divider marks the point where a chat switches to another model.
 - Four tools: `bash`, `read_file`, `write_file` and `system_time`.
 - Three permission modes, checked on the server. Supervised asks before every tool call. Read only runs read tools and asks before writes and shell commands. Full access asks for nothing.
 - Approve or deny tool calls from the chat. A `write_file` request shows the diff it will apply, and the server refuses the write if the file changed after that diff was prepared.
 - Chats stored in SQLite through Drizzle, with migrations applied at startup. The chat id lives in the URL, so a reload reopens the same chat.
 - A chat list with rename, archive, delete and title regeneration. A separate model call with reasoning off names each new chat after its first message, and the title reaches the browser inside the response stream.
 - Resumable runs. A response keeps generating on the server when the tab reloads or closes, and the browser reconnects and replays it. Stop aborts the run on the server.
-- Token usage and cost for each response, broken down by step and by cache reads and writes. The cost is the one the AI Gateway reports, or an estimate from catalog prices when it reports none. A ring in the composer shows how much of the context window the chat fills.
+- Token usage and cost for each response, broken down by step and by cache reads and writes. The cost is an estimate from catalog prices. A ring in the composer shows how much of the context window the chat fills.
 - A dev panel with the live `UIMessage` JSON and a timed log of every request body and stream frame.
 
 ## How it is put together
@@ -55,21 +55,22 @@ Each record states one decision, the alternatives and the reason. The [ADR index
 | --- | --- |
 | [0001](docs/adr/0001-web-ui-instead-of-a-terminal-ui.md) | A web UI, not a terminal UI. Most agent products are web apps, and a browser is easier to inspect while learning. |
 | [0002](docs/adr/0002-run-locally-as-a-coding-agent.md) | Runs locally as a coding agent. A real filesystem and shell give real tools without inventing a business domain. |
-| [0003](docs/adr/0003-vercel-ai-sdk-and-ai-gateway.md) | Vercel AI SDK and AI Gateway. The SDK provides the stream the frontend consumes, and the gateway gives many models through one interface. |
+| [0003](docs/adr/0003-vercel-ai-sdk-and-ai-gateway.md) | Vercel AI SDK and AI Gateway. The SDK provides the stream the frontend consumes, and the gateway gives many models through one interface. 0010 replaces the gateway half. |
 | [0004](docs/adr/0004-toolloopagent-as-the-abstraction-level.md) | `ToolLoopAgent` as the abstraction level. Not a framework above it, not a hand-written loop below it. |
 | [0005](docs/adr/0005-permission-modes-enforced-on-the-server.md) | Three permission modes, enforced on the server. |
 | [0006](docs/adr/0006-server-owns-the-history-client-sends-actions.md) | The server owns the history. The client sends one action per request. |
 | [0007](docs/adr/0007-chat-title-as-a-data-part-in-the-stream.md) | The chat title travels as a data part in the response stream, not by polling. |
 | [0008](docs/adr/0008-resumable-streams-separate-the-run-from-the-connection.md) | Resumable streams. A run is separate from the connection, so chats keep running in the background. |
 | [0009](docs/adr/0009-file-writes-approved-by-reviewed-diff.md) | File writes are approved against a reviewed diff. |
+| [0010](docs/adr/0010-call-anthropic-directly.md) | Anthropic called directly, without the AI Gateway. My plan's API credits pay for the calls, and comparing providers is not the goal now. |
 
 ## Run
 
-You need Node.js, pnpm and a [Vercel AI Gateway](https://vercel.com/ai-gateway) API key. The repo does not pin a Node version.
+You need Node.js, pnpm and an [Anthropic API key](https://platform.claude.com/settings/keys). The repo does not pin a Node version.
 
 ```sh
 pnpm install
-cp .env.example .env   # add your AI_GATEWAY_API_KEY
+cp .env.example .env   # add your ANTHROPIC_API_KEY
 pnpm dev               # starts server and web together
 ```
 
