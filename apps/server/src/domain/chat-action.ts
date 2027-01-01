@@ -17,10 +17,27 @@ export function pendingApprovalIds(messages: UIMessage[]): string[] {
   );
 }
 
-export function applyChatAction(history: UIMessage[], action: ChatAction): ChatTurn {
+export function applyChatAction(saved: UIMessage[], action: ChatAction): ChatTurn {
+  const history = saved.map(settleInterruptedTools);
   return action.type === "user-message"
     ? appendUserMessage(history, action.message)
     : answerApprovals(history, action.approvals);
+}
+
+// A stopped run leaves tool calls without a result, and the model API rejects a history that has one.
+function settleInterruptedTools(message: UIMessage): UIMessage {
+  return {
+    ...message,
+    parts: message.parts.map((part) => {
+      if (!isToolUIPart(part)) return part;
+      const interrupted = { state: "output-error", errorText: "Interrupted before it finished." } as const;
+      if (part.state === "input-available") return { ...part, ...interrupted };
+      if (part.state === "approval-responded" && part.approval.approved) {
+        return { ...part, ...interrupted, approval: { ...part.approval, approved: true } };
+      }
+      return part;
+    }),
+  };
 }
 
 function appendUserMessage(history: UIMessage[], { id, parts }: Extract<ChatAction, { type: "user-message" }>["message"]): ChatTurn {
