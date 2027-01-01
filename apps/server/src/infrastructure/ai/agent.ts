@@ -1,4 +1,5 @@
-import { ToolLoopAgent, type LanguageModel, type ModelMessage, type ToolApprovalConfiguration, type ToolSet } from "ai";
+import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
+import { ToolLoopAgent, wrapLanguageModel, type LanguageModelMiddleware, type ModelMessage, type ToolApprovalConfiguration, type ToolSet } from "ai";
 import { z } from "zod";
 import type { AgentOptions } from "../../application/chat-turns.ts";
 import { DEFAULT_MODEL, EFFORTS } from "../../domain/models.ts";
@@ -47,16 +48,32 @@ function toolApproval(tools: Tool[], mode: PermissionMode): ToolApprovalConfigur
   }));
 }
 
-export function createChatAgent({ tools = builtinTools, languageModel = (id: string): LanguageModel => id } = {}) {
+// The SDK sends a denial as `execution-denied` in the turn it happens and as `error-text` in later turns.
+// Anthropic binds thinking to the exact history, so both turns have to send the same result.
+const sameDenialInEveryTurn: LanguageModelMiddleware = {
+  specificationVersion: "v4",
+  transformParams: async ({ params }) => ({
+    ...params,
+    prompt: params.prompt.map((message) => message.role !== "tool" ? message : {
+      ...message,
+      content: message.content.map((part) => part.type !== "tool-result" || part.output.type !== "execution-denied" ? part : {
+        ...part,
+        output: { type: "error-text", value: part.output.reason ?? "Tool call execution denied." },
+      }),
+    }),
+  }),
+};
+
+export function createChatAgent({ tools = builtinTools, languageModel = (id: string) => anthropic(id) } = {}) {
   return new ToolLoopAgent({
     model: languageModel(DEFAULT_MODEL.id),
     instructions: "You are a helpful assistant. Answer concisely.",
-    providerOptions: { gateway: { caching: "auto" } },
+    providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } satisfies AnthropicLanguageModelOptions },
     callOptionsSchema: agentOptionsSchema,
     tools: toToolSet(tools),
     prepareCall: ({ options, ...settings }) => ({
       ...settings,
-      model: languageModel(options.model),
+      model: wrapLanguageModel({ model: languageModel(options.model), middleware: sameDenialInEveryTurn }),
       reasoning: options.effort,
       toolApproval: toolApproval(tools, options.permissionMode),
     }),

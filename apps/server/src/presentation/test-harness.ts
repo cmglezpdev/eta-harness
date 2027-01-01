@@ -19,7 +19,6 @@ export type ScriptedStep = {
   holdTextUntil?: Promise<void>;
   input?: Tokens<"total" | "noCache" | "cacheRead" | "cacheWrite">;
   output?: Tokens<"total" | "text" | "reasoning">;
-  cost?: string;
 };
 
 export function scriptedModel(...steps: ScriptedStep[]) {
@@ -48,7 +47,6 @@ export function scriptedModel(...steps: ScriptedStep[]) {
                 inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0, ...step.input },
                 outputTokens: { total: 5, text: 5, reasoning: 0, ...step.output },
               },
-              ...(step.cost !== undefined && { providerMetadata: { gateway: { cost: step.cost } } }),
             });
             controller.close();
           },

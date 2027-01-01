@@ -1,3 +1,4 @@
+import { anthropic } from "@ai-sdk/anthropic";
 import { generateText } from "ai";
 import type { TitleGenerator } from "../../application/chat-title.ts";
 import { MAX_CHAT_TITLE_LENGTH, toChatTitle } from "../../domain/chat.ts";
@@ -10,7 +11,7 @@ const INSTRUCTIONS =
 
 export const generateChatTitle: TitleGenerator = async ({ transcript, abortSignal }) => {
   const { text } = await generateText({
-    model: TITLE_MODEL.id,
+    model: anthropic(TITLE_MODEL.id),
     instructions: INSTRUCTIONS,
     prompt: `<conversation>\n${transcript}\n</conversation>`,
     reasoning: "none",
